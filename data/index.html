@@ -243,7 +243,7 @@
 	}
 
 	.show{
-		height: 320px;
+		height: 360px;
 		transition: height 1s;
 	}
 
@@ -296,6 +296,12 @@
 				<label for="NightMode" style="align-self: flex-start">Nightmode</label> 
 				<div>
 					<input name= "NightMode" id="NightMode" type="checkbox" class="toggle">
+				</div>
+			</div>
+			<div class="checkbox-container">
+				<label for="NightModeHourlyChime" style="align-self: flex-start">Nightmode Hourly Chime</label>
+				<div>
+					<input name="NightModeHourlyChime" id="NightModeHourlyChime" type="checkbox" class="toggle">
 				</div>
 			</div>
 			<div class="checkbox-container">
@@ -506,6 +512,12 @@
 						} else {
 							sendCommand("./cmd?nightmodeactivated=0");
 						}
+					});
+
+					var ckb_nightmodehourlychime = document.getElementById("NightModeHourlyChime");
+					ckb_nightmodehourlychime.checked = myVar.nightModeHourlyChime == "1";
+					ckb_nightmodehourlychime.addEventListener('change', () => {
+						sendCommand("./cmd?nightmodehourlychime=" + (ckb_nightmodehourlychime.checked ? "1" : "0"));
 					});
 
 					// set checkbox states

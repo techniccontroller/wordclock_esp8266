@@ -214,6 +214,13 @@ Below **Hourly animation**, **Hourly Chime 1**, **Hourly Chime 2**, and
 the other two off; all can be off. The selection is saved across restarts and
 works independently of the hourly animation toggle and display mode.
 
+In the settings, **Nightmode Hourly Chime** mutes automatic hourly chimes from
+the configured Nightmode start time (inclusive) until the end time (exclusive),
+including overnight intervals. Equal start and end times do not mute chimes.
+This option is off by default, is saved across restarts, and uses the configured
+times even if the display's **Nightmode** toggle is off. Hourly animation and
+the manual spiral sound test are unaffected.
+
 - Chime 1: `HOURPULSE_PIN`, GPIO12 (NodeMCU D6).
 - Chime 2: `HOURPULSE2_PIN`, GPIO13 (NodeMCU D7).
 - Chime 3: `HOURPULSE3_PIN`, GPIO4 (NodeMCU D2).
