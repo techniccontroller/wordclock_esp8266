@@ -52,7 +52,7 @@
 #define EEPROM_VERSION_CODE   3  // Change this value when defaults settings change
 
 // EEPROM address map (all uint8_t, 1 byte each)
-#define EEPROM_SIZE          19  // size of EEPROM to save persistent variables
+#define EEPROM_SIZE          20  // size of EEPROM to save persistent variables
 #define ADR_EEPROM_VERSION    0  // uint8_t
 #define ADR_NM_START_H        1  // uint8_t
 #define ADR_NM_END_H          2  // uint8_t
@@ -72,6 +72,7 @@
 #define ADR_BRIGHTNESS_FRAME 16  // uint8_t
 #define ADR_FRAMELIGHTACTIVE 17  // uint8_t
 #define ADR_HOURLYCHIME      18  // uint8_t: 0 = off, 1 -3 = selected output
+#define ADR_NM_HOURLYCHIME   19  // uint8_t: 0 = off, 1 = mute during night hours
 
 // DEFAULT SETTINGS (if one changes this, also increment the EEPROM_VERSION_CODE, to ensure that the EEPROM is updated with the new defaults)
 #define DEFAULT_NM_START_HOUR 22 // default start hour of nightmode (0-23)
@@ -235,6 +236,7 @@ bool hourAnimation = false;                   // stores if the hour animation is
 uint32_t hourAnimationDuration = 18000;           // duration in milliseconds
 bool frameLightActive = false;                // stores if frame light is active
 uint8_t hourlyChime = 0;                         // mutually exclusive: off, chime 1, chime 2, chime 3
+bool nightModeHourlyChime = false;               // mute automatic hourly chimes during night hours
 Ticker hourPulseTimer;
 
 // nightmode settings
@@ -288,6 +290,7 @@ void setup() {
     EEPROM.write(ADR_BGPATTERN_ACTIVE, DEFAULT_BGPATTERN_ACTIVE);
     EEPROM.write(ADR_HOURANIMATION, 0);
     EEPROM.write(ADR_HOURLYCHIME, 0);
+    EEPROM.write(ADR_NM_HOURLYCHIME, 0);
     EEPROM.commit();
   }
 
@@ -298,6 +301,8 @@ void setup() {
     EEPROM.write(ADR_HOURLYCHIME, hourlyChime);
     EEPROM.commit();
   }
+  // An erased EEPROM byte (0xFF) keeps muting off after an upgrade.
+  nightModeHourlyChime = EEPROM.read(ADR_NM_HOURLYCHIME) == 1;
 
   // configure button pin as input
   pinMode(BUTTONPIN, INPUT_PULLUP);
@@ -523,7 +528,7 @@ void loop() {
   static uint8_t lastMinutes = 60;
   uint8_t minutes = ntp.getMinutes();
   if(!waitForTimeAfterReboot && lastMinutes == 59 && minutes == 0){
-    startHourPulse();
+    if(!isNightModeChimeMuted()) startHourPulse();
     if(hourAnimation && currentState == st_clock){
       logger.logString("Start hour animation");
       logger.logString("Time: " + ntp.getFormattedTime());
@@ -733,6 +738,16 @@ void updateStateBehavior(uint8_t state){
       }
       break;
   }
+}
+
+bool isNightModeChimeMuted(){
+  if(!nightModeHourlyChime) return false;
+  int currentTime = ntp.getHours24() * 60 + ntp.getMinutes();
+  int startTime = nightModeStartHour * 60 + nightModeStartMin;
+  int endTime = nightModeEndHour * 60 + nightModeEndMin;
+  if(startTime < endTime) return currentTime >= startTime && currentTime < endTime;
+  if(startTime > endTime) return currentTime >= startTime || currentTime < endTime;
+  return false;
 }
 
 /**
@@ -1145,6 +1160,17 @@ void handleCommand() {
     EEPROM.commit();
     checkNightmode();
   }
+  else if(server.argName(0) == "nightmodehourlychime"){
+    String value = server.arg(0);
+    if(value != "0" && value != "1"){
+      server.send(400, "text/plain", "Invalid nightmode hourly chime");
+      return;
+    }
+    nightModeHourlyChime = value == "1";
+    EEPROM.write(ADR_NM_HOURLYCHIME, nightModeHourlyChime);
+    EEPROM.commit();
+    logger.logString("Nightmode hourly chime mute: " + String(nightModeHourlyChime));
+  }
   else if(server.argName(0) == "setting"){
     String timestr = server.arg(0) + "-";
     logger.logString("Nightmode setting change via Webserver to: " + timestr);
@@ -1360,6 +1386,8 @@ void handleDataRequest() {
       message += "\"ledoff\":\"" + String(ledOff) + "\"";
       message += ",";
       message += "\"nightModeActivated\":\"" + String(nightModeActivated) + "\"";
+      message += ",";
+      message += "\"nightModeHourlyChime\":\"" + String(nightModeHourlyChime) + "\"";
       message += ",";
       message += "\"nightModeStart\":\"" + leadingZero2Digit(nightModeStartHour) + "-" + leadingZero2Digit(nightModeStartMin) + "\"";
       message += ",";
